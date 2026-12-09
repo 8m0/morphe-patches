@@ -9,11 +9,18 @@ package app.morphe.extension.youtube.videoplayer;
 
 import static app.morphe.extension.shared.StringRef.str;
 
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Rect;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.ReplacementSpan;
 import android.util.TypedValue;
 import android.view.View;
 import android.view.ViewTreeObserver;
 import android.widget.TextView;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.lang.ref.WeakReference;
@@ -37,9 +44,8 @@ import app.morphe.extension.youtube.settings.Settings;
  * An optional reset button left of the minus button, and a long press on any of the
  * buttons, resets the level to 100%.
  * <p>
- * The buttons can be made larger, together with their tap area. The minus button grows
- * to the left and the plus button to the right, so they never cover each other,
- * and all stay on screen.
+ * The buttons can be made larger, together with their tap area. They grow upwards and to the
+ * left, so they never cover each other or the fullscreen button on their right.
  */
 @SuppressWarnings("unused")
 public class VideoVolumeButtons {
@@ -150,10 +156,9 @@ public class VideoVolumeButtons {
     }
 
     /**
-     * Scales the buttons together with their tap area, growing upwards. The plus button grows
-     * to the right and the buttons left of it grow to the left, so they never cover each other.
-     * If there is not enough room on the right for the plus button, such as at the screen edge,
-     * all buttons grow further to the left instead, so the plus button stays on screen.
+     * Scales the buttons together with their tap area, growing upwards and to the left.
+     * The plus button keeps its right edge, so it never covers the fullscreen button on its
+     * right, and each button to its left moves left to stay clear of the button on its right.
      * <p>
      * The overlay button layout sets the position and size of the buttons on every draw,
      * but not their scale and pivot, so the pivots are updated before each draw.
@@ -192,12 +197,11 @@ public class VideoVolumeButtons {
 
     /**
      * Sets each pivot so that the right edge of a scaled button moves left by a given shift.
-     * The plus button grows right as far as the room allows, and each button to its left
-     * shifts by as much as the button on its right grew to the left.
+     * The plus button keeps its right edge, and each button to its left shifts by as much
+     * as the button on its right grew to the left.
      */
     private static void updatePivots(float scale) {
         final float growth = scale - 1;
-        boolean first = true;
         float shift = 0;
 
         for (TextView button : getButtonsRightToLeft()) {
@@ -205,15 +209,6 @@ public class VideoVolumeButtons {
             final int width = button.getWidth();
             if (width == 0) return;
             final float extra = width * growth;
-
-            if (first) {
-                first = false;
-                float roomRight = extra;
-                if (button.getParent() instanceof View parent) {
-                    roomRight = parent.getWidth() - (button.getX() + width);
-                }
-                shift = -Math.max(0, Math.min(extra, roomRight));
-            }
 
             // Right edge after scaling: width * scale - pivot * growth == width - shift
             setPivot(button, width + shift / growth);
@@ -235,7 +230,44 @@ public class VideoVolumeButtons {
 
     private static void setText(TextView button, String text, int textSizeDp) {
         button.setTextSize(TypedValue.COMPLEX_UNIT_PX, Dim.dp(textSizeDp));
-        button.setText(text);
+        SpannableString centered = new SpannableString(text);
+        centered.setSpan(new CenteredTextSpan(), 0, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        button.setText(centered);
+    }
+
+    /**
+     * Draws text centered on its visible bounds, instead of on the font line.
+     * Symbols such as the reset arrow come from a fallback font, and centering
+     * on the line of the main font leaves them below the middle of the button.
+     */
+    private static class CenteredTextSpan extends ReplacementSpan {
+        private final Rect bounds = new Rect();
+
+        @Override
+        public int getSize(@NonNull Paint paint, CharSequence text, int start, int end,
+                           @Nullable Paint.FontMetricsInt fontMetrics) {
+            if (fontMetrics != null) {
+                Paint.FontMetricsInt metrics = paint.getFontMetricsInt();
+                fontMetrics.ascent = metrics.ascent;
+                fontMetrics.descent = metrics.descent;
+                fontMetrics.top = metrics.top;
+                fontMetrics.bottom = metrics.bottom;
+                fontMetrics.leading = metrics.leading;
+            }
+            return Math.round(paint.measureText(text, start, end));
+        }
+
+        @Override
+        public void draw(@NonNull Canvas canvas, CharSequence text, int start, int end, float x,
+                         int top, int y, int bottom, @NonNull Paint paint) {
+            paint.getTextBounds(text.toString(), start, end, bounds);
+            // Baseline that puts the middle of the visible text in the middle of the line.
+            final float baseline = (top + bottom) / 2f - bounds.exactCenterY();
+            // Horizontally centered on the visible text too, the advance width can differ.
+            final float drawX = x + (paint.measureText(text, start, end) - bounds.width()) / 2f
+                    - bounds.left;
+            canvas.drawText(text, start, end, drawX, baseline, paint);
+        }
     }
 
     private static int getStep() {
