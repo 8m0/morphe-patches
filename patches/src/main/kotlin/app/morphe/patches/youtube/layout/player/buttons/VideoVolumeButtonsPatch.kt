@@ -42,6 +42,7 @@ val videoVolumeButtonsPatch = patch(
         addPlayerOverlayPreferences(
             SwitchPreference("morphe_video_volume_buttons"),
             TextPreference("morphe_video_volume_step", inputType = InputType.NUMBER),
+            TextPreference("morphe_video_volume_buttons_size", inputType = InputType.NUMBER),
         )
 
         addPlayerBottomButton(EXTENSION_BUTTONS)

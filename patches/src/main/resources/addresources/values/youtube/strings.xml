@@ -1909,6 +1909,8 @@ To show the \'Audio Track\' menu, change \'Spoof video streams\' to any client e
     <string name="morphe_video_volume_buttons_title">Show video volume buttons</string>
     <string name="morphe_video_volume_step_title">Video volume step</string>
     <string name="morphe_video_volume_step_summary">How much the video volume buttons change the volume with each tap (in percent, 1 to 50). Long press a button to reset the volume to 100%</string>
+    <string name="morphe_video_volume_buttons_size_title">Video volume buttons size</string>
+    <string name="morphe_video_volume_buttons_size_summary">Size of the video volume buttons and their tap area (in percent, 100 to 200). Larger buttons can partly cover the buttons next to them</string>
     <string name="morphe_video_volume_down_button">Lower video volume</string>
     <string name="morphe_video_volume_up_button">Raise video volume</string>
 

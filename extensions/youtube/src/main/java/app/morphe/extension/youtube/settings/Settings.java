@@ -889,6 +889,7 @@ public class Settings extends SharedYouTubeSettings {
     public static final BooleanSetting MUTE_VIDEO_BUTTON = new BooleanSetting("morphe_mute_video_button", FALSE, true);
     public static final BooleanSetting VIDEO_VOLUME_BUTTONS = new BooleanSetting("morphe_video_volume_buttons", FALSE, true);
     public static final IntegerSetting VIDEO_VOLUME_STEP = new IntegerSetting("morphe_video_volume_step", 5, parent(VIDEO_VOLUME_BUTTONS));
+    public static final IntegerSetting VIDEO_VOLUME_BUTTONS_SIZE = new IntegerSetting("morphe_video_volume_buttons_size", 100, true, parent(VIDEO_VOLUME_BUTTONS));
     public static final IntegerSetting VIDEO_VOLUME_PERCENT = new IntegerSetting("morphe_video_volume_percent", 100);
     public static final BooleanSetting REPLAY_VIDEO_BUTTON = new BooleanSetting("morphe_replay_video_button", FALSE, true);
     public static final BooleanSetting REPLAY_VIDEO_SWIPE = new BooleanSetting("morphe_replay_video_swipe", TRUE, parent(REPLAY_VIDEO_BUTTON));

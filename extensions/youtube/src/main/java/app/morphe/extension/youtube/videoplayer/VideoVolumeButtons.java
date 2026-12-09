@@ -9,6 +9,7 @@ package app.morphe.extension.youtube.videoplayer;
 
 import static app.morphe.extension.shared.StringRef.str;
 
+import android.util.TypedValue;
 import android.view.View;
 import android.widget.TextView;
 
@@ -18,6 +19,7 @@ import java.lang.ref.WeakReference;
 
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
+import app.morphe.extension.shared.ui.Dim;
 import app.morphe.extension.youtube.patches.LegacyPlayerControlsPatch;
 import app.morphe.extension.youtube.patches.PlayerVolumePatch;
 import app.morphe.extension.youtube.settings.Settings;
@@ -32,6 +34,9 @@ import app.morphe.extension.youtube.settings.Settings;
  * <p>
  * Tapping a button shows the new level on that button for a moment.
  * Long pressing either button resets the level to 100%.
+ * <p>
+ * The buttons can be made larger, together with their tap area. The minus button grows
+ * to the left and the plus button to the right, so the two never cover each other.
  */
 @SuppressWarnings("unused")
 public class VideoVolumeButtons {
@@ -42,6 +47,16 @@ public class VideoVolumeButtons {
 
     private static final int MIN_STEP = 1;
     private static final int MAX_STEP = 50;
+
+    private static final int MIN_SIZE = 100;
+    private static final int MAX_SIZE = 200;
+
+    /**
+     * Text sizes of the - and + labels and of the level, before scaling.
+     * The labels are single characters, so they can be larger than the level text.
+     */
+    private static final int LABEL_TEXT_SIZE_DP = 22;
+    private static final int LEVEL_TEXT_SIZE_DP = 14;
 
     private static WeakReference<TextView> downButtonRef = new WeakReference<>(null);
     private static WeakReference<TextView> upButtonRef = new WeakReference<>(null);
@@ -84,10 +99,49 @@ public class VideoVolumeButtons {
                 down.setContentDescription(str("morphe_video_volume_down_button"));
             }
 
+            final float scale = getSize() / 100.0f;
+            applySize(down, scale, true);
+            applySize(up, scale, false);
+
             restoreLabels();
         } catch (Exception ex) {
             Logger.printException(() -> "VideoVolumeButtons initializeButton failure", ex);
         }
+    }
+
+    private static int getSize() {
+        final int size = Settings.VIDEO_VOLUME_BUTTONS_SIZE.get();
+        if (size < MIN_SIZE || size > MAX_SIZE) {
+            Settings.VIDEO_VOLUME_BUTTONS_SIZE.resetToDefault();
+            return Settings.VIDEO_VOLUME_BUTTONS_SIZE.defaultValue;
+        }
+        return size;
+    }
+
+    /**
+     * Scales a button together with its tap area, growing upwards and away from the other
+     * volume button. The overlay button layout sets the position and size of the button,
+     * but not its scale, so the scale is kept.
+     *
+     * @param growLeft whether the button grows to the left (the minus button) or to the right.
+     */
+    private static void applySize(@Nullable TextView button, float scale, boolean growLeft) {
+        if (button == null || scale == 1.0f) return;
+
+        button.setScaleX(scale);
+        button.setScaleY(scale);
+        // Drawn above, and so tapped before, any button it partly covers.
+        button.setTranslationZ(1);
+        button.addOnLayoutChangeListener((view, left, top, right, bottom,
+                                          oldLeft, oldTop, oldRight, oldBottom) -> {
+            view.setPivotX(growLeft ? view.getWidth() : 0);
+            view.setPivotY(view.getHeight());
+        });
+    }
+
+    private static void setText(TextView button, String text, int textSizeDp) {
+        button.setTextSize(TypedValue.COMPLEX_UNIT_PX, Dim.dp(textSizeDp));
+        button.setText(text);
     }
 
     private static int getStep() {
@@ -144,7 +198,7 @@ public class VideoVolumeButtons {
     private static void showLevel(View view, int percent) {
         restoreLabels();
         if (view instanceof TextView textView) {
-            textView.setText(percent + "%");
+            setText(textView, percent + "%", LEVEL_TEXT_SIZE_DP);
         }
 
         final int generation = ++labelGeneration;
@@ -158,7 +212,7 @@ public class VideoVolumeButtons {
     private static void restoreLabels() {
         TextView down = downButtonRef.get();
         TextView up = upButtonRef.get();
-        if (down != null) down.setText(LABEL_DOWN);
-        if (up != null) up.setText(LABEL_UP);
+        if (down != null) setText(down, LABEL_DOWN, LABEL_TEXT_SIZE_DP);
+        if (up != null) setText(up, LABEL_UP, LABEL_TEXT_SIZE_DP);
     }
 }
