@@ -28,15 +28,25 @@ import app.morphe.util.insertLiteralOverride
 private const val EXTENSION_BUTTON =
     "Lapp/morphe/extension/youtube/videoplayer/MuteVideoButton;"
 
-private val muteVideoButtonResourcePatch = patch {
-    dependsOn(
-        settingsPatch,
-        legacyPlayerControlsPatch
-    )
+/**
+ * The speaker icons of the Mute button, also used by the video volume buttons.
+ */
+internal val muteVideoButtonIconsPatch = patch {
+    dependsOn(settingsPatch)
 
     execute {
         copyPlayerButtonIcons("mutevideobutton", "morphe_mute_video_button_off", "morphe_mute_video_button_on")
+    }
+}
 
+private val muteVideoButtonResourcePatch = patch {
+    dependsOn(
+        settingsPatch,
+        legacyPlayerControlsPatch,
+        muteVideoButtonIconsPatch
+    )
+
+    execute {
         addLegacyBottomControl("mutevideobutton")
     }
 }
