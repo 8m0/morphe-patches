@@ -269,14 +269,14 @@ Má chuirtear croschéimniú ar sos chun féachaint ar fhíseán ceoil, d'fhéad
   <string name="morphe_music_disable_auto_captions_title">Díchumasaigh fotheidil uathoibríocha</string>
   <string name="morphe_music_disable_auto_captions_summary">Ní chuirtear fotheidil ar siúl go huathoibríoch nuair a thosaíonn físeán, lena n-áirítear fotheidil a chuireann an físeán ar siúl de réir réamhshocraithe</string>
   <!-- layout.gradienteffects.gradientEffectsPatch -->
-  <string name="morphe_music_gradient_effects_screen_title">Éifeachtaí grádéinte असिस्टेंट</string>
-  <string name="morphe_music_gradient_effects_screen_summary">Díchumasaigh cúlraí grádéinte antsealltóra, an tab Baile agus na ceanntheagais</string>
-  <string name="morphe_music_disable_player_background_gradient_title">Díchumasaigh grádéint cúlra an tsealltóra</string>
-  <string name="morphe_music_disable_player_background_gradient_summary">Is é dath cúlra an app an cúlra an tsealltóra in ionad grádéint dathanna an ealaín albhaim</string>
-  <string name="morphe_music_disable_home_tab_gradient_title">Díchumasaigh grádéint tab Baile</string>
-  <string name="morphe_music_disable_home_tab_gradient_summary">Tá an grádéint dathúil ag barr an tab Baile curtha i concealment</string>
-  <string name="morphe_music_disable_header_gradient_title">Díchumasaigh grádéint ceanntheagais liosta seinnte agus albhaim</string>
-  <string name="morphe_music_disable_header_gradient_summary">Tá an t-ealaín doarghéagach agus an grádéint taobh thiar de cheanntheagais liosta seinnte agus albhaim curtha i concealment</string>
+  <string name="morphe_music_gradient_effects_screen_title">Éifeachtaí grádáin</string>
+  <string name="morphe_music_gradient_effects_screen_summary">Díchumasaigh na cúlraí grádáin sa seinnteoir, sa chluaisín Baile agus sna ceanntásca</string>
+  <string name="morphe_music_disable_player_background_gradient_title">Díchumasaigh grádán cúlra an imreora</string>
+  <string name="morphe_music_disable_player_background_gradient_summary">Is é dath chúlra an aip atá mar chúlra don seinnteoir, in áit grádán de dhathanna ealaín an albaim</string>
+  <string name="morphe_music_disable_home_tab_gradient_title">Díchumasaigh grádán an chluaisín Baile</string>
+  <string name="morphe_music_disable_home_tab_gradient_summary">Tá an grádán dathanna ag barr an chluaisín Baile i bhfolach</string>
+  <string name="morphe_music_disable_header_gradient_title">Díchumasaigh grádán i gceanntásc an tseinnliosta agus an albaim</string>
+  <string name="morphe_music_disable_header_gradient_summary">Tá an saothar ealaíne doiléir agus an grádán taobh thiar de cheanntásca na seinmliostaí agus na n-albam i bhfolach</string>
   <!-- interaction.audioducking.disableAudioDuckingPatch -->
   <string name="morphe_music_disable_audio_ducking_title">Díchumasaigh laghdú fuaime</string>
   <string name="morphe_music_disable_audio_ducking_summary">Ní laghdaítear an toirt nuair a sheinneann aip eile fuaim ghearr, ar nós fógra</string>
@@ -424,10 +424,10 @@ Má chuirtear croschéimniú ar sos chun féachaint ar fhíseán ceoil, d'fhéad
   <string name="morphe_music_navigation_bar_glass_summary">Taispeánann sé an barra nascleanúna mar chapsúl ar snámh, cruinn agus tréshoilseach</string>
   <string name="morphe_music_navigation_bar_glass_size_title">Méid agus stíl an bharra loingseoireachta ghloine</string>
   <string name="morphe_music_navigation_bar_glass_size_summary">Coigeartaigh airde, leithead, spásáil na gcnaipe, teimhneacht agus gile imeall an bharra nascleanúna ghloine, agus féach ar réamhamharc. Déantar cnaipí nach n-oireann laistigh de leithead an scáileáin a cheilt</string>
-  <string name="morphe_music_navigation_bar_glass_full_width_title">Barra nascleanúna gloine le leathanas iomlán</string>
-  <string name="morphe_music_navigation_bar_glass_full_width_summary">Leathnaíonn sé an barra nascleanúna gloine go dtí an leathanas a shocrúilte ina mhéid, chomh leathan leis an miniplayer ag 100%, le cúpla cnaipe freisin</string>
+  <string name="morphe_music_navigation_bar_glass_full_width_title">Barra nascleanúna gloine ar an leithead iomlán</string>
+  <string name="morphe_music_navigation_bar_glass_full_width_summary">Síneann sé an barra nascleanúna gloine go dtí an leithead atá socraithe ina mhéid, chomh leathan leis an mionimreoir ag 100%, le cúpla cnaipí freisin</string>
   <string name="morphe_music_navigation_bar_glass_round_title">Barra nascleanúna gloine cruinn</string>
-  <string name="morphe_music_navigation_bar_glass_round_summary">Cuireann sé foircinn chruinne leis an mbarra nascleanúna gloine, in áit coirnéil — ar nós an mion-imreoir ghloine</string>
+  <string name="morphe_music_navigation_bar_glass_round_summary">Tugann sé foircinn chruinne don bharra nascleanúna gloine, in ionad coirnéil cosúil leis an mionimreoir gloine</string>
   <string name="morphe_music_navigation_bar_glass_blur_title">Doiléire ghloine</string>
   <string name="morphe_music_navigation_bar_glass_blur_summary">An méid doiléire a chuirtear ar an leathanach atá taobh thiar den bharra nascleanúna gloine (Android 12 agus níos déanaí). Ag 0, feictear an leathanach go soiléir tríd an mbarra; roimh Android 12, áfach, bíonn an leathanach clúdaithe.</string>
   <string name="morphe_music_navigation_bar_glass_light_title">Gloine éadrom</string>
@@ -532,7 +532,7 @@ Chun a chinntiú go ndéantar sioncronú le linn athsheinm sa chúlra, cinntigh 
   <string name="morphe_discord_rpc_screen_ai_hint">Taispeánann sé an t-amhrán atá á éisteacht agat ar stádas do phróifíl úsáideora Discord</string>
   <string name="morphe_discord_rpc_about_summary">"Taispeánann 'Discord Rich Presence' an rian atá á sheinm ar do phróifíl Discord.
 
-Má tá an aip Discord suiteáilte ar an ngléas seo, taispeánfar an rian ar an gcuntas atá logáilte isteach. Seachas sin, logáil isteach le do chuntas Discord
+Má tá an aip Discord suiteáilte ar an bhfeiste seo, taispeánfar an rian ar an gcuntas atá logáilte isteach. Seachas sin, logáil isteach le do chuntas Discord
 
 Mura bhfuil an rian le feiceáil, cas ar \"Roinn do ghníomhaíochtaí braite le daoine eile\" i socruithe Príobháideachta Gníomhaíochta Discord
 
@@ -541,7 +541,7 @@ Chun é a choinneáil ag obair le linn athsheinm chúlra, socraigh úsáid ceall
   <string name="morphe_discord_rpc_activity_name_entry_title">Teideal an amhráin</string>
   <string name="morphe_discord_rpc_button_label_summary">Téacs an chnaipe a osclaíonn an rian</string>
   <string name="morphe_discord_rpc_details_template_summary">Áitchoimeádáin: {song.name}, {artist.name}, {album.name}</string>
-  <string name="morphe_discord_rpc_hide_when_paused_summary">Bain an rian ó do phróifíl fad is atá an athsheinm ar sos</string>
+  <string name="morphe_discord_rpc_hide_when_paused_summary">Bain an rian ó do phróifíl fad is atá an seinm ar sos</string>
   <string name="morphe_music_discord_rpc_metadata_cleanup_title">Glan suas meiteashonraí</string>
   <string name="morphe_music_discord_rpc_metadata_cleanup_summary">Bain ábhar nach bhfuil gá leis, ar nós \"Official Video\", \"Remastered\" agus \"- Topic\"</string>
   <string name="morphe_discord_rpc_show_album_title">Taispeáin ainm an albaim</string>
@@ -1200,11 +1200,11 @@ Athraíonn cur traschéimniú ar siúl na socruithe seo duit. Atógraíonn an ap
   <string name="morphe_music_open_music_links_share_label">Seinn ar YouTube Music</string>
   <string name="morphe_music_open_music_links_searching">Ag cuardach YouTube Music</string>
   <!-- Shown when only the first songs of a playlist can be read from the service, such as the first 100 songs of a Spotify playlist, or when the playlist has more than 500 songs. -->
-  <string name="morphe_music_open_music_links_playlist_partial">Ní féidir ach na céad %1$s amach as na %2$s amhráin den liosta seinn</string>
+  <string name="morphe_music_open_music_links_playlist_partial">Ní féidir ach an chéad %1$s de na %2$s amhrán sa seinmliosta a sheinm</string>
   <!-- Number of playlist songs in the queue so far, out of all songs. Shown when the queue opens and every 25 songs, while the others are still searched. -->
   <string name="morphe_music_open_music_links_playlist_progress">%1$s de %2$s amhrán luchtaithe</string>
   <!-- Number of playlist songs found on YouTube Music and added to the queue, out of all songs. -->
-  <string name="morphe_music_open_music_links_playlist_loaded">Luchtaithe an tseist: %1$s de %2$s amhrán aimsíte</string>
+  <string name="morphe_music_open_music_links_playlist_loaded">Liosta seinm luchtaithe: aimsíodh %1$s amhrán as %2$s</string>
   <string name="morphe_music_open_music_links_not_found">Níor aimsíodh ar YouTube Music</string>
   <string name="morphe_music_open_music_links_no_link">Níl nasc Spotify, Apple Music nó Deezer aimsithe</string>
   <string name="morphe_music_background_audio_video_search_title">Cuardaigh sa chúlra</string>
