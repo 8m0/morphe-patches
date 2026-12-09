@@ -13,12 +13,13 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
+import app.morphe.extension.youtube.settings.Settings;
 
 /**
  * Multiplies the YouTube ExoPlayer audio sink volume.
  * <p>
- * Ducking and muting are kept as separate channels so the features using them
- * never overwrite each other.
+ * Ducking, muting and the user volume level are kept as separate channels so the
+ * features using them never overwrite each other.
  */
 @SuppressWarnings("unused")
 public final class PlayerVolumePatch {
@@ -29,6 +30,11 @@ public final class PlayerVolumePatch {
 
     private static volatile float duckMultiplier = 1.0f;
     private static volatile boolean muted;
+    /**
+     * Volume level set with the video volume player buttons (0..1).
+     * Only lowers the volume, never raises it above the stream volume.
+     */
+    private static volatile float userMultiplier = loadUserMultiplier();
     private static volatile float lastBaseVolume = 1.0f;
     private static volatile boolean enforceScheduled;
     private static final AtomicReference<AudioTrack> lastAudioTrackRef = new AtomicReference<>(null);
@@ -38,8 +44,18 @@ public final class PlayerVolumePatch {
         return Math.min(value, 1f);
     }
 
+    private static float loadUserMultiplier() {
+        try {
+            if (!Settings.VIDEO_VOLUME_BUTTONS.get()) return 1.0f;
+            return clamp01(Settings.VIDEO_VOLUME_PERCENT.get() / 100.0f);
+        } catch (Exception ex) {
+            Logger.printException(() -> "loadUserMultiplier failure", ex);
+            return 1.0f;
+        }
+    }
+
     private static float effectiveMultiplier() {
-        return muted ? 0f : duckMultiplier;
+        return muted ? 0f : duckMultiplier * userMultiplier;
     }
 
     /**
@@ -96,6 +112,21 @@ public final class PlayerVolumePatch {
 
     public static boolean isMuted() {
         return muted;
+    }
+
+    /**
+     * Sets the user volume level (0..1), used by the video volume player buttons.
+     * Called from the main thread.
+     */
+    public static void setUserMultiplier(float multiplier) {
+        final float clamped = clamp01(multiplier);
+        if (clamped == userMultiplier) return;
+        userMultiplier = clamped;
+        applyMultiplier();
+    }
+
+    public static float getUserMultiplier() {
+        return userMultiplier;
     }
 
     private static void applyMultiplier() {
