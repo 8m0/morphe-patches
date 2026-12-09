@@ -11,9 +11,7 @@ import static app.morphe.extension.shared.StringRef.str;
 
 import android.util.TypedValue;
 import android.view.View;
-import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
-import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.Nullable;
@@ -38,8 +36,6 @@ import app.morphe.extension.youtube.settings.Settings;
  * Tapping a button shows the new level on that button for a moment.
  * An optional reset button left of the minus button, and a long press on any of the
  * buttons, resets the level to 100%.
- * <p>
- * A small speaker icon above the buttons, the icon of the Mute button, shows what they are for.
  * <p>
  * The buttons can be made larger, together with their tap area. The minus button grows
  * to the left and the plus button to the right, so they never cover each other,
@@ -66,19 +62,12 @@ public class VideoVolumeButtons {
     private static final int LABEL_TEXT_SIZE_DP = 22;
     private static final int LEVEL_TEXT_SIZE_DP = 14;
 
-    /**
-     * Size of the speaker icon above the buttons, and its gap to them, before scaling.
-     */
-    private static final int ICON_SIZE_DP = 16;
-    private static final int ICON_GAP_DP = 2;
-
     private static WeakReference<TextView> downButtonRef = new WeakReference<>(null);
     private static WeakReference<TextView> upButtonRef = new WeakReference<>(null);
     private static WeakReference<TextView> resetButtonRef = new WeakReference<>(null);
-    private static WeakReference<ImageView> iconRef = new WeakReference<>(null);
 
     /**
-     * Listener that keeps the pivots of the scaled buttons and the icon position up to date,
+     * Listener that keeps the pivots of the scaled buttons up to date,
      * removed when the buttons are created again for a new player.
      */
     @Nullable
@@ -136,42 +125,12 @@ public class VideoVolumeButtons {
                 reset.setContentDescription(str("morphe_video_volume_reset_button"));
             }
 
-            final float scale = getSize() / 100.0f;
-            iconRef = new WeakReference<>(addIcon(up != null ? up : down, scale));
-            applySize(scale);
+            applySize(getSize() / 100.0f);
 
             restoreLabels();
         } catch (Exception ex) {
             Logger.printException(() -> "VideoVolumeButtons initializeButton failure", ex);
         }
-    }
-
-    /**
-     * Adds the speaker icon to the same container as the buttons.
-     * It is not tappable, and is positioned above the buttons before each draw.
-     */
-    @Nullable
-    private static ImageView addIcon(@Nullable View button, float scale) {
-        if (button == null || !(button.getParent() instanceof ViewGroup parent)) return null;
-
-        ImageView icon = new ImageView(button.getContext());
-        // The speaker icon of the Mute button, in the chosen player icon style.
-        icon.setImageResource(PlayerIcons.id("morphe_mute_video_button_off"));
-        icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        icon.setClickable(false);
-        icon.setFocusable(false);
-        icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        icon.setTranslationZ(1);
-
-        // The default layout params, as the container requires its own type.
-        parent.addView(icon);
-        final int size = (int) (Dim.dp(ICON_SIZE_DP) * scale);
-        ViewGroup.LayoutParams params = icon.getLayoutParams();
-        params.width = size;
-        params.height = size;
-        icon.setLayoutParams(params);
-        icon.setVisibility(View.GONE); // Until it is positioned.
-        return icon;
     }
 
     private static int getSize() {
@@ -200,15 +159,15 @@ public class VideoVolumeButtons {
      * but not their scale and pivot, so the pivots are updated before each draw.
      */
     private static void applySize(float scale) {
+        if (scale <= 1.0f) return;
+
         View anchor = null;
         for (TextView button : getButtonsRightToLeft()) {
             if (button == null) continue;
-            if (scale > 1.0f) {
-                button.setScaleX(scale);
-                button.setScaleY(scale);
-                // Drawn above, and so tapped before, any button it partly covers.
-                button.setTranslationZ(1);
-            }
+            button.setScaleX(scale);
+            button.setScaleY(scale);
+            // Drawn above, and so tapped before, any button it partly covers.
+            button.setTranslationZ(1);
             if (anchor == null) anchor = button;
         }
         if (anchor == null) return;
@@ -220,12 +179,9 @@ public class VideoVolumeButtons {
 
         pivotListener = () -> {
             try {
-                if (scale > 1.0f) {
-                    updatePivots(scale);
-                }
-                updateIcon(scale);
+                updatePivots(scale);
             } catch (Exception ex) {
-                Logger.printDebug(() -> "Video volume buttons layout failure", ex);
+                Logger.printDebug(() -> "updatePivots failure", ex);
             }
             return true;
         };
@@ -265,45 +221,6 @@ public class VideoVolumeButtons {
             // The left edge moved left by shift + extra, the next button must clear it.
             shift += extra;
         }
-    }
-
-    /**
-     * Centers the icon above the buttons as they are drawn, scaled,
-     * and shows it only while the buttons are shown.
-     */
-    private static void updateIcon(float scale) {
-        ImageView icon = iconRef.get();
-        if (icon == null) return;
-
-        float left = Float.MAX_VALUE;
-        float right = -Float.MAX_VALUE;
-        float top = Float.MAX_VALUE;
-        View shownButton = null;
-        for (TextView button : getButtonsRightToLeft()) {
-            if (button == null || button.getVisibility() != View.VISIBLE || button.getWidth() == 0) {
-                continue;
-            }
-            shownButton = button;
-            // Bounds as drawn, including the scale around the pivot.
-            final float buttonLeft = button.getX() + button.getPivotX() * (1 - scale);
-            final float buttonTop = button.getY() + button.getPivotY() * (1 - scale);
-            left = Math.min(left, buttonLeft);
-            right = Math.max(right, buttonLeft + button.getWidth() * scale);
-            top = Math.min(top, buttonTop);
-        }
-
-        if (shownButton == null) {
-            if (icon.getVisibility() != View.GONE) icon.setVisibility(View.GONE);
-            return;
-        }
-
-        final float x = (left + right - icon.getWidth()) / 2;
-        final float y = top - icon.getHeight() - Dim.dp(ICON_GAP_DP) * scale;
-        if (icon.getX() != x) icon.setX(x);
-        if (icon.getY() != y) icon.setY(y);
-        final float alpha = shownButton.getAlpha();
-        if (icon.getAlpha() != alpha) icon.setAlpha(alpha);
-        if (icon.getVisibility() != View.VISIBLE) icon.setVisibility(View.VISIBLE);
     }
 
     private static void setPivot(View view, float pivotX) {

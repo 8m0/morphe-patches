@@ -36,7 +36,6 @@ val videoVolumeButtonsPatch = patch(
         playerOverlayButtonsSettingsPatch,
         playerOverlayButtonsHookPatch,
         playerVolumeHookPatch,
-        muteVideoButtonIconsPatch,
     )
 
     compatibleWith(COMPATIBILITY_YOUTUBE)
