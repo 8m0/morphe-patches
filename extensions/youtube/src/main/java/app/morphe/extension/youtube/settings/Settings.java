@@ -1886,6 +1886,10 @@ public class Settings extends SharedYouTubeSettings {
                 0, 100, 1, "%"));
         SeekBarPreference.register(new SeekBarConfig(PLAYER_CONTROL_BUTTONS_BACKGROUND_OPACITY,
                 0, 100, 1, "%"));
+        SeekBarPreference.register(new SeekBarConfig(VIDEO_VOLUME_STEP,
+                1, 50, 1, "%"));
+        SeekBarPreference.register(new SeekBarConfig(VIDEO_VOLUME_BUTTONS_SIZE,
+                100, 200, 5, "%"));
         SeekBarPreference.register(new SeekBarConfig(SWIPE_VOLUME_DISTANCE,
                 1, 50, 1, ""));
         SeekBarPreference.register(new SeekBarConfig(SWIPE_BRIGHTNESS_SENSITIVITY,

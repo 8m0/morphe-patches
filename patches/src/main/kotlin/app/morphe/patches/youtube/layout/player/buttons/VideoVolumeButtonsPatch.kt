@@ -8,15 +8,17 @@
 package app.morphe.patches.youtube.layout.player.buttons
 
 import app.morphe.patcher.patch.patch
-import app.morphe.patches.shared.misc.settings.preference.InputType
+import app.morphe.patches.shared.misc.settings.preference.NonInteractivePreference
 import app.morphe.patches.shared.misc.settings.preference.SwitchPreference
-import app.morphe.patches.shared.misc.settings.preference.TextPreference
 import app.morphe.patches.youtube.layout.buttons.overlay.addPlayerOverlayPreferences
 import app.morphe.patches.youtube.layout.buttons.overlay.playerOverlayButtonsSettingsPatch
 import app.morphe.patches.youtube.misc.extension.sharedExtensionPatch
 import app.morphe.patches.youtube.misc.settings.settingsPatch
 import app.morphe.patches.youtube.shared.Constants.COMPATIBILITY_YOUTUBE
 import app.morphe.patches.youtube.video.volume.playerVolumeHookPatch
+
+private const val SEEK_BAR_PREFERENCE =
+    "app.morphe.extension.shared.settings.preference.SeekBarPreference"
 
 private const val EXTENSION_BUTTONS =
     "Lapp/morphe/extension/youtube/videoplayer/VideoVolumeButtons;"
@@ -41,8 +43,14 @@ val videoVolumeButtonsPatch = patch(
     execute {
         addPlayerOverlayPreferences(
             SwitchPreference("morphe_video_volume_buttons"),
-            TextPreference("morphe_video_volume_step", inputType = InputType.NUMBER),
-            TextPreference("morphe_video_volume_buttons_size", inputType = InputType.NUMBER),
+            NonInteractivePreference(
+                key = "morphe_video_volume_step",
+                tag = SEEK_BAR_PREFERENCE,
+            ),
+            NonInteractivePreference(
+                key = "morphe_video_volume_buttons_size",
+                tag = SEEK_BAR_PREFERENCE,
+            ),
         )
 
         addPlayerBottomButton(EXTENSION_BUTTONS)
