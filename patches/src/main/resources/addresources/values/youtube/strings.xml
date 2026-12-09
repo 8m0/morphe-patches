@@ -1908,8 +1908,7 @@ To show the \'Audio Track\' menu, change \'Spoof video streams\' to any client e
     <!-- layout.player.buttons.videoVolumeButtonsPatch -->
     <string name="morphe_video_volume_buttons_title">Show video volume buttons</string>
     <string name="morphe_video_volume_reset_button_title">Show reset button</string>
-    <string name="morphe_video_volume_reset_button_summary_on">A button left of the minus button resets the video volume to 100%</string>
-    <string name="morphe_video_volume_reset_button_summary_off">The video volume is reset only by a long press on the volume buttons</string>
+    <string name="morphe_video_volume_reset_button_summary">A button left of the minus button resets the video volume to full volume. A long press on any of the volume buttons also resets it</string>
     <string name="morphe_video_volume_step_title">Video volume step</string>
     <string name="morphe_video_volume_step_summary">How much the video volume buttons change the volume with each tap. Long press a button to reset the volume to 100%</string>
     <string name="morphe_video_volume_buttons_size_title">Video volume buttons size</string>
