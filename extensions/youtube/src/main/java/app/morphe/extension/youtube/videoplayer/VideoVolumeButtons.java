@@ -34,17 +34,19 @@ import app.morphe.extension.youtube.settings.Settings;
  * the lowest system volume step. The level is remembered between videos.
  * <p>
  * Tapping a button shows the new level on that button for a moment.
- * Long pressing either button resets the level to 100%.
+ * An optional reset button left of the minus button, and a long press on any of the
+ * buttons, resets the level to 100%.
  * <p>
  * The buttons can be made larger, together with their tap area. The minus button grows
- * to the left and the plus button to the right, so the two never cover each other,
- * and both stay on screen.
+ * to the left and the plus button to the right, so they never cover each other,
+ * and all stay on screen.
  */
 @SuppressWarnings("unused")
 public class VideoVolumeButtons {
 
     private static final String LABEL_DOWN = "−"; // Minus sign.
     private static final String LABEL_UP = "+";
+    private static final String LABEL_RESET = "\u21BA"; // Anticlockwise open circle arrow.
     private static final long SHOW_LEVEL_DURATION_MS = 1500;
 
     private static final int MIN_STEP = 1;
@@ -62,6 +64,7 @@ public class VideoVolumeButtons {
 
     private static WeakReference<TextView> downButtonRef = new WeakReference<>(null);
     private static WeakReference<TextView> upButtonRef = new WeakReference<>(null);
+    private static WeakReference<TextView> resetButtonRef = new WeakReference<>(null);
 
     /**
      * Listener that keeps the pivots of the scaled buttons up to date,
@@ -87,7 +90,7 @@ public class VideoVolumeButtons {
             }
 
             // Buttons are added to the left of the previous button,
-            // so add Up first to end up with [-] [+] from left to right.
+            // so add Up first to end up with [reset] [-] [+] from left to right.
             TextView up = PlayerOverlayButton.addButtonWithTextOverlay(
                     controlsView,
                     view -> changeLevel(view, +1),
@@ -99,8 +102,18 @@ public class VideoVolumeButtons {
                     view -> resetLevel(view)
             );
 
+            TextView reset = null;
+            if (Settings.VIDEO_VOLUME_RESET_BUTTON.get()) {
+                reset = PlayerOverlayButton.addButtonWithTextOverlay(
+                        controlsView,
+                        view -> resetLevel(view),
+                        view -> resetLevel(view)
+                );
+            }
+
             upButtonRef = new WeakReference<>(up);
             downButtonRef = new WeakReference<>(down);
+            resetButtonRef = new WeakReference<>(reset);
 
             if (up != null) {
                 up.setContentDescription(str("morphe_video_volume_up_button"));
@@ -108,8 +121,11 @@ public class VideoVolumeButtons {
             if (down != null) {
                 down.setContentDescription(str("morphe_video_volume_down_button"));
             }
+            if (reset != null) {
+                reset.setContentDescription(str("morphe_video_volume_reset_button"));
+            }
 
-            applySize(down, up, getSize() / 100.0f);
+            applySize(getSize() / 100.0f);
 
             restoreLabels();
         } catch (Exception ex) {
@@ -127,26 +143,33 @@ public class VideoVolumeButtons {
     }
 
     /**
-     * Scales the buttons together with their tap area, growing upwards. The minus button grows
-     * to the left and the plus button to the right, so the two never cover each other.
+     * The buttons from right to left: plus, minus, reset. Missing buttons are null.
+     */
+    private static TextView[] getButtonsRightToLeft() {
+        return new TextView[]{upButtonRef.get(), downButtonRef.get(), resetButtonRef.get()};
+    }
+
+    /**
+     * Scales the buttons together with their tap area, growing upwards. The plus button grows
+     * to the right and the buttons left of it grow to the left, so they never cover each other.
      * If there is not enough room on the right for the plus button, such as at the screen edge,
-     * both buttons grow further to the left instead, so the plus button stays on screen.
+     * all buttons grow further to the left instead, so the plus button stays on screen.
      * <p>
      * The overlay button layout sets the position and size of the buttons on every draw,
      * but not their scale and pivot, so the pivots are updated before each draw.
      */
-    private static void applySize(@Nullable TextView down, @Nullable TextView up, float scale) {
+    private static void applySize(float scale) {
         if (scale <= 1.0f) return;
 
-        for (TextView button : new TextView[]{down, up}) {
+        View anchor = null;
+        for (TextView button : getButtonsRightToLeft()) {
             if (button == null) continue;
             button.setScaleX(scale);
             button.setScaleY(scale);
             // Drawn above, and so tapped before, any button it partly covers.
             button.setTranslationZ(1);
+            if (anchor == null) anchor = button;
         }
-
-        View anchor = up != null ? up : down;
         if (anchor == null) return;
 
         ViewTreeObserver oldObserver = pivotObserverRef.get();
@@ -167,25 +190,36 @@ public class VideoVolumeButtons {
         pivotObserverRef = new WeakReference<>(observer);
     }
 
+    /**
+     * Sets each pivot so that the right edge of a scaled button moves left by a given shift.
+     * The plus button grows right as far as the room allows, and each button to its left
+     * shifts by as much as the button on its right grew to the left.
+     */
     private static void updatePivots(float scale) {
-        TextView down = downButtonRef.get();
-        TextView up = upButtonRef.get();
         final float growth = scale - 1;
+        boolean first = true;
+        float shift = 0;
 
-        // How far the buttons do not fit on the right, and must grow to the left instead.
-        float deficit = 0;
-        if (up != null && up.getWidth() > 0 && up.getParent() instanceof View parent) {
-            final int width = up.getWidth();
+        for (TextView button : getButtonsRightToLeft()) {
+            if (button == null) continue;
+            final int width = button.getWidth();
+            if (width == 0) return;
             final float extra = width * growth;
-            final float roomRight = parent.getWidth() - (up.getX() + width);
-            final float rightGrowth = Math.max(0, Math.min(extra, roomRight));
-            deficit = extra - rightGrowth;
-            setPivot(up, width - rightGrowth / growth);
-        }
 
-        if (down != null && down.getWidth() > 0) {
-            // The right edge moves left by the deficit, to stay clear of the plus button.
-            setPivot(down, down.getWidth() + deficit / growth);
+            if (first) {
+                first = false;
+                float roomRight = extra;
+                if (button.getParent() instanceof View parent) {
+                    roomRight = parent.getWidth() - (button.getX() + width);
+                }
+                shift = -Math.max(0, Math.min(extra, roomRight));
+            }
+
+            // Right edge after scaling: width * scale - pivot * growth == width - shift
+            setPivot(button, width + shift / growth);
+
+            // The left edge moved left by shift + extra, the next button must clear it.
+            shift += extra;
         }
     }
 
@@ -272,7 +306,9 @@ public class VideoVolumeButtons {
     private static void restoreLabels() {
         TextView down = downButtonRef.get();
         TextView up = upButtonRef.get();
+        TextView reset = resetButtonRef.get();
         if (down != null) setText(down, LABEL_DOWN, LABEL_TEXT_SIZE_DP);
         if (up != null) setText(up, LABEL_UP, LABEL_TEXT_SIZE_DP);
+        if (reset != null) setText(reset, LABEL_RESET, LABEL_TEXT_SIZE_DP);
     }
 }

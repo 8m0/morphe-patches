@@ -43,6 +43,7 @@ val videoVolumeButtonsPatch = patch(
     execute {
         addPlayerOverlayPreferences(
             SwitchPreference("morphe_video_volume_buttons"),
+            SwitchPreference("morphe_video_volume_reset_button", summary = true),
             NonInteractivePreference(
                 key = "morphe_video_volume_step",
                 tag = SEEK_BAR_PREFERENCE,
