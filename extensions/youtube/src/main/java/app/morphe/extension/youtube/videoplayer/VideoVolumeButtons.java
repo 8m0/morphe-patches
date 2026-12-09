@@ -46,13 +46,18 @@ import app.morphe.extension.youtube.settings.Settings;
 @SuppressWarnings("unused")
 public class VideoVolumeButtons {
 
-    private static final String LABEL_DOWN = "−"; // Minus sign.
+    private static final String LABEL_DOWN = "\u2212"; // Minus sign.
     private static final String LABEL_UP = "+";
-    private static final String LABEL_RESET = "↺"; // Anticlockwise open circle arrow.
+    private static final String LABEL_RESET = "\u21BA"; // Anticlockwise open circle arrow.
     private static final long SHOW_LEVEL_DURATION_MS = 1500;
 
     private static final int MIN_STEP = 1;
     private static final int MAX_STEP = 50;
+
+    /**
+     * The unchanged stream volume, in percent.
+     */
+    private static final int FULL_LEVEL = 100;
 
     /**
      * Text sizes of the button labels and of the level.
@@ -117,21 +122,17 @@ public class VideoVolumeButtons {
 
             restoreLabels();
         } catch (Exception ex) {
-            Logger.printException(() -> "VideoVolumeButtons initializeButton failure", ex);
+            Logger.printException(() -> "initializeButton failure", ex);
         }
     }
 
     private static int getStep() {
-        final int step = Settings.VIDEO_VOLUME_STEP.get();
-        if (step < MIN_STEP || step > MAX_STEP) {
-            Settings.VIDEO_VOLUME_STEP.resetToDefault();
-            return Settings.VIDEO_VOLUME_STEP.defaultValue;
-        }
-        return step;
+        // An imported setting is not limited by the slider, and a step of 0 cannot change the level.
+        return Math.max(MIN_STEP, Math.min(MAX_STEP, Settings.VIDEO_VOLUME_STEP.get()));
     }
 
     private static int getLevel() {
-        return Math.round(PlayerVolumePatch.getUserMultiplier() * 100);
+        return Math.round(PlayerVolumePatch.getUserMultiplier() * FULL_LEVEL);
     }
 
     private static void changeLevel(View view, int direction) {
@@ -143,7 +144,7 @@ public class VideoVolumeButtons {
             int next = direction > 0
                     ? (current / step + 1) * step
                     : ((current + step - 1) / step - 1) * step;
-            next = Math.max(0, Math.min(100, next));
+            next = Math.max(0, Math.min(FULL_LEVEL, next));
 
             setLevel(view, next);
         } catch (Exception ex) {
@@ -153,7 +154,7 @@ public class VideoVolumeButtons {
 
     private static boolean resetLevel(View view) {
         try {
-            setLevel(view, 100);
+            setLevel(view, FULL_LEVEL);
         } catch (Exception ex) {
             Logger.printException(() -> "resetLevel failure", ex);
         }
@@ -164,7 +165,7 @@ public class VideoVolumeButtons {
         Utils.verifyOnMainThread();
 
         Settings.VIDEO_VOLUME_PERCENT.save(percent);
-        PlayerVolumePatch.setUserMultiplier(percent / 100.0f);
+        PlayerVolumePatch.setUserMultiplier(percent / (float) FULL_LEVEL);
 
         showLevel(view, percent);
     }

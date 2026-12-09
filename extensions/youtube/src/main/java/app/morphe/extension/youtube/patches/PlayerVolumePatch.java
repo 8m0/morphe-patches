@@ -45,13 +45,8 @@ public final class PlayerVolumePatch {
     }
 
     private static float loadUserMultiplier() {
-        try {
-            if (!Settings.VIDEO_VOLUME_BUTTONS.get()) return 1.0f;
-            return clamp01(Settings.VIDEO_VOLUME_PERCENT.get() / 100.0f);
-        } catch (Exception ex) {
-            Logger.printException(() -> "loadUserMultiplier failure", ex);
-            return 1.0f;
-        }
+        if (!Settings.VIDEO_VOLUME_BUTTONS.get()) return 1.0f;
+        return clamp01(Settings.VIDEO_VOLUME_PERCENT.get() / 100.0f);
     }
 
     private static float effectiveMultiplier() {
