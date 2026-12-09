@@ -11,6 +11,7 @@ import static app.morphe.extension.shared.StringRef.str;
 
 import android.util.TypedValue;
 import android.view.View;
+import android.view.ViewTreeObserver;
 import android.widget.TextView;
 
 import androidx.annotation.Nullable;
@@ -36,7 +37,8 @@ import app.morphe.extension.youtube.settings.Settings;
  * Long pressing either button resets the level to 100%.
  * <p>
  * The buttons can be made larger, together with their tap area. The minus button grows
- * to the left and the plus button to the right, so the two never cover each other.
+ * to the left and the plus button to the right, so the two never cover each other,
+ * and both stay on screen.
  */
 @SuppressWarnings("unused")
 public class VideoVolumeButtons {
@@ -60,6 +62,14 @@ public class VideoVolumeButtons {
 
     private static WeakReference<TextView> downButtonRef = new WeakReference<>(null);
     private static WeakReference<TextView> upButtonRef = new WeakReference<>(null);
+
+    /**
+     * Listener that keeps the pivots of the scaled buttons up to date,
+     * removed when the buttons are created again for a new player.
+     */
+    @Nullable
+    private static ViewTreeObserver.OnPreDrawListener pivotListener;
+    private static WeakReference<ViewTreeObserver> pivotObserverRef = new WeakReference<>(null);
 
     /**
      * Incremented on each change, so only the latest change restores the button labels.
@@ -99,9 +109,7 @@ public class VideoVolumeButtons {
                 down.setContentDescription(str("morphe_video_volume_down_button"));
             }
 
-            final float scale = getSize() / 100.0f;
-            applySize(down, scale, true);
-            applySize(up, scale, false);
+            applySize(down, up, getSize() / 100.0f);
 
             restoreLabels();
         } catch (Exception ex) {
@@ -119,24 +127,76 @@ public class VideoVolumeButtons {
     }
 
     /**
-     * Scales a button together with its tap area, growing upwards and away from the other
-     * volume button. The overlay button layout sets the position and size of the button,
-     * but not its scale, so the scale is kept.
-     *
-     * @param growLeft whether the button grows to the left (the minus button) or to the right.
+     * Scales the buttons together with their tap area, growing upwards. The minus button grows
+     * to the left and the plus button to the right, so the two never cover each other.
+     * If there is not enough room on the right for the plus button, such as at the screen edge,
+     * both buttons grow further to the left instead, so the plus button stays on screen.
+     * <p>
+     * The overlay button layout sets the position and size of the buttons on every draw,
+     * but not their scale and pivot, so the pivots are updated before each draw.
      */
-    private static void applySize(@Nullable TextView button, float scale, boolean growLeft) {
-        if (button == null || scale == 1.0f) return;
+    private static void applySize(@Nullable TextView down, @Nullable TextView up, float scale) {
+        if (scale <= 1.0f) return;
 
-        button.setScaleX(scale);
-        button.setScaleY(scale);
-        // Drawn above, and so tapped before, any button it partly covers.
-        button.setTranslationZ(1);
-        button.addOnLayoutChangeListener((view, left, top, right, bottom,
-                                          oldLeft, oldTop, oldRight, oldBottom) -> {
-            view.setPivotX(growLeft ? view.getWidth() : 0);
-            view.setPivotY(view.getHeight());
-        });
+        for (TextView button : new TextView[]{down, up}) {
+            if (button == null) continue;
+            button.setScaleX(scale);
+            button.setScaleY(scale);
+            // Drawn above, and so tapped before, any button it partly covers.
+            button.setTranslationZ(1);
+        }
+
+        View anchor = up != null ? up : down;
+        if (anchor == null) return;
+
+        ViewTreeObserver oldObserver = pivotObserverRef.get();
+        if (pivotListener != null && oldObserver != null && oldObserver.isAlive()) {
+            oldObserver.removeOnPreDrawListener(pivotListener);
+        }
+
+        pivotListener = () -> {
+            try {
+                updatePivots(scale);
+            } catch (Exception ex) {
+                Logger.printDebug(() -> "updatePivots failure", ex);
+            }
+            return true;
+        };
+        ViewTreeObserver observer = anchor.getViewTreeObserver();
+        observer.addOnPreDrawListener(pivotListener);
+        pivotObserverRef = new WeakReference<>(observer);
+    }
+
+    private static void updatePivots(float scale) {
+        TextView down = downButtonRef.get();
+        TextView up = upButtonRef.get();
+        final float growth = scale - 1;
+
+        // How far the buttons do not fit on the right, and must grow to the left instead.
+        float deficit = 0;
+        if (up != null && up.getWidth() > 0 && up.getParent() instanceof View parent) {
+            final int width = up.getWidth();
+            final float extra = width * growth;
+            final float roomRight = parent.getWidth() - (up.getX() + width);
+            final float rightGrowth = Math.max(0, Math.min(extra, roomRight));
+            deficit = extra - rightGrowth;
+            setPivot(up, width - rightGrowth / growth);
+        }
+
+        if (down != null && down.getWidth() > 0) {
+            // The right edge moves left by the deficit, to stay clear of the plus button.
+            setPivot(down, down.getWidth() + deficit / growth);
+        }
+    }
+
+    private static void setPivot(View view, float pivotX) {
+        if (view.getPivotX() != pivotX) {
+            view.setPivotX(pivotX);
+        }
+        final float pivotY = view.getHeight();
+        if (view.getPivotY() != pivotY) {
+            view.setPivotY(pivotY);
+        }
     }
 
     private static void setText(TextView button, String text, int textSizeDp) {
