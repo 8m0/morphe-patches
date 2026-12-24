@@ -9,14 +9,19 @@ package app.morphe.extension.youtube.videoplayer;
 
 import static app.morphe.extension.shared.StringRef.str;
 
+import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Rect;
+import android.graphics.drawable.GradientDrawable;
 import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.style.ReplacementSpan;
 import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.widget.TextView;
 
@@ -26,6 +31,8 @@ import androidx.annotation.Nullable;
 import java.lang.ref.WeakReference;
 
 import app.morphe.extension.shared.Logger;
+import app.morphe.extension.shared.ResourceType;
+import app.morphe.extension.shared.ResourceUtils;
 import app.morphe.extension.shared.Utils;
 import app.morphe.extension.shared.ui.Dim;
 import app.morphe.extension.youtube.patches.LegacyPlayerControlsPatch;
@@ -40,7 +47,8 @@ import app.morphe.extension.youtube.settings.Settings;
  * It only lowers the volume, so a loud video can be made quieter than
  * the lowest system volume step. The level is remembered between videos.
  * <p>
- * Tapping a button shows the new level on that button for a moment.
+ * Tapping a button shows the new level over the video for a moment, and keeps the buttons
+ * visible for a while even if the other player controls fade out.
  * An optional reset button left of the minus button, and a long press on any of the
  * buttons, resets the level to 100%.
  * <p>
@@ -53,7 +61,12 @@ public class VideoVolumeButtons {
     private static final String LABEL_DOWN = "−"; // Minus sign.
     private static final String LABEL_UP = "+";
     private static final String LABEL_RESET = "\u21BA"; // Anticlockwise open circle arrow.
-    private static final long SHOW_LEVEL_DURATION_MS = 1500;
+    private static final long SHOW_LEVEL_DURATION_MS = 1000;
+    private static final long LEVEL_FADE_OUT_DURATION_MS = 200;
+    /**
+     * How long the buttons stay visible after the last tap.
+     */
+    private static final long KEEP_VISIBLE_DURATION_MS = 3000;
 
     private static final int MIN_STEP = 1;
     private static final int MAX_STEP = 50;
@@ -62,11 +75,17 @@ public class VideoVolumeButtons {
     private static final int MAX_SIZE = 200;
 
     /**
-     * Text sizes of the - and + labels and of the level, before scaling.
-     * The labels are single characters, so they can be larger than the level text.
+     * Text size of the button labels, before scaling.
      */
     private static final int LABEL_TEXT_SIZE_DP = 22;
-    private static final int LEVEL_TEXT_SIZE_DP = 14;
+
+    private static final int LEVEL_TEXT_SIZE_DP = 18;
+    private static final int LEVEL_CORNER_RADIUS_DP = 16;
+    private static final int LEVEL_BACKGROUND_COLOR = 0x99000000;
+    /**
+     * Middle of the level text, from the top of the player. Between the title and the play button.
+     */
+    private static final float LEVEL_VERTICAL_POSITION = 0.28f;
 
     private static WeakReference<TextView> downButtonRef = new WeakReference<>(null);
     private static WeakReference<TextView> upButtonRef = new WeakReference<>(null);
@@ -80,10 +99,8 @@ public class VideoVolumeButtons {
     private static ViewTreeObserver.OnPreDrawListener pivotListener;
     private static WeakReference<ViewTreeObserver> pivotObserverRef = new WeakReference<>(null);
 
-    /**
-     * Incremented on each change, so only the latest change restores the button labels.
-     */
-    private static int labelGeneration;
+    private static WeakReference<TextView> levelViewRef = new WeakReference<>(null);
+    private static WeakReference<ViewGroup> levelRootRef = new WeakReference<>(null);
 
     /**
      * Injection point.
@@ -133,7 +150,7 @@ public class VideoVolumeButtons {
 
             applySize(getSize() / 100.0f);
 
-            restoreLabels();
+            setLabels();
         } catch (Exception ex) {
             Logger.printException(() -> "VideoVolumeButtons initializeButton failure", ex);
         }
@@ -228,8 +245,8 @@ public class VideoVolumeButtons {
         }
     }
 
-    private static void setText(TextView button, String text, int textSizeDp) {
-        button.setTextSize(TypedValue.COMPLEX_UNIT_PX, Dim.dp(textSizeDp));
+    private static void setLabel(TextView button, String text) {
+        button.setTextSize(TypedValue.COMPLEX_UNIT_PX, Dim.dp(LABEL_TEXT_SIZE_DP));
         SpannableString centered = new SpannableString(text);
         centered.setSpan(new CenteredTextSpan(), 0, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         button.setText(centered);
@@ -315,32 +332,98 @@ public class VideoVolumeButtons {
         Settings.VIDEO_VOLUME_PERCENT.save(percent);
         PlayerVolumePatch.setUserMultiplier(percent / 100.0f);
 
+        keepButtonsVisible();
         showLevel(view, percent);
     }
 
     /**
-     * Shows the level on the tapped button, then restores the - and + labels.
+     * Keeps the volume buttons on screen after a tap, so the level can be changed further
+     * without opening the player controls again.
      */
-    private static void showLevel(View view, int percent) {
-        restoreLabels();
-        if (view instanceof TextView textView) {
-            setText(textView, percent + "%", LEVEL_TEXT_SIZE_DP);
+    private static void keepButtonsVisible() {
+        for (TextView button : getButtonsRightToLeft()) {
+            PlayerOverlayButton.keepVisible(button, KEEP_VISIBLE_DURATION_MS);
         }
-
-        final int generation = ++labelGeneration;
-        Utils.runOnMainThreadDelayed(() -> {
-            if (generation == labelGeneration) {
-                restoreLabels();
-            }
-        }, SHOW_LEVEL_DURATION_MS);
     }
 
-    private static void restoreLabels() {
+    /**
+     * Shows the level over the video, above the play button, where the finger does not cover it.
+     * It is drawn in the overlay of the window, so it takes no touches and stays visible
+     * when the player controls fade out.
+     */
+    private static void showLevel(View button, int percent) {
+        if (!(button.getRootView() instanceof ViewGroup root)) return;
+
+        TextView levelView = levelViewRef.get();
+        if (levelView == null || levelRootRef.get() != root) {
+            removeLevelView();
+            levelView = createLevelView(root.getContext());
+            levelViewRef = new WeakReference<>(levelView);
+            levelRootRef = new WeakReference<>(root);
+        }
+
+        levelView.setText(percent + "%");
+
+        Rect player = new Rect();
+        View playerView = root.findViewById(ResourceUtils.getIdentifier(
+                ResourceType.ID, "inset_controls_overlay_wrapper"));
+        if (playerView == null || !playerView.getGlobalVisibleRect(player) || player.isEmpty()) {
+            player.set(0, 0, root.getWidth(), root.getHeight());
+        }
+
+        // Views in an overlay are not measured or positioned by their parent.
+        final int unspecified = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
+        levelView.measure(unspecified, unspecified);
+        final int width = levelView.getMeasuredWidth();
+        final int height = levelView.getMeasuredHeight();
+        final int left = player.centerX() - width / 2;
+        final int top = player.top + Math.round(player.height() * LEVEL_VERTICAL_POSITION) - height / 2;
+
+        if (levelView.getParent() == null) {
+            root.getOverlay().add(levelView);
+        }
+        levelView.layout(left, top, left + width, top + height);
+        levelView.invalidate();
+
+        levelView.animate().cancel();
+        levelView.setAlpha(1);
+        levelView.animate()
+                .alpha(0)
+                .setStartDelay(SHOW_LEVEL_DURATION_MS)
+                .setDuration(LEVEL_FADE_OUT_DURATION_MS)
+                // Not called if the animation is canceled by another tap.
+                .withEndAction(VideoVolumeButtons::removeLevelView);
+    }
+
+    private static void removeLevelView() {
+        TextView levelView = levelViewRef.get();
+        ViewGroup root = levelRootRef.get();
+        if (levelView != null && root != null && levelView.getParent() != null) {
+            root.getOverlay().remove(levelView);
+        }
+    }
+
+    private static TextView createLevelView(Context context) {
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(LEVEL_BACKGROUND_COLOR);
+        background.setCornerRadius(Dim.dp(LEVEL_CORNER_RADIUS_DP));
+
+        TextView levelView = new TextView(context);
+        levelView.setBackground(background);
+        levelView.setTextColor(Color.WHITE);
+        levelView.setTextSize(TypedValue.COMPLEX_UNIT_PX, Dim.dp(LEVEL_TEXT_SIZE_DP));
+        levelView.setGravity(Gravity.CENTER);
+        levelView.setSingleLine(true);
+        levelView.setPadding(Dim.dp(14), Dim.dp(4), Dim.dp(14), Dim.dp(4));
+        return levelView;
+    }
+
+    private static void setLabels() {
         TextView down = downButtonRef.get();
         TextView up = upButtonRef.get();
         TextView reset = resetButtonRef.get();
-        if (down != null) setText(down, LABEL_DOWN, LABEL_TEXT_SIZE_DP);
-        if (up != null) setText(up, LABEL_UP, LABEL_TEXT_SIZE_DP);
-        if (reset != null) setText(reset, LABEL_RESET, LABEL_TEXT_SIZE_DP);
+        if (down != null) setLabel(down, LABEL_DOWN);
+        if (up != null) setLabel(up, LABEL_UP);
+        if (reset != null) setLabel(reset, LABEL_RESET);
     }
 }

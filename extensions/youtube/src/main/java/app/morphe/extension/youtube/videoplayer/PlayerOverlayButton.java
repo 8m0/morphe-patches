@@ -17,6 +17,7 @@ import android.graphics.drawable.Animatable;
 import android.graphics.drawable.Animatable2;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.DrawableWrapper;
+import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -39,6 +40,7 @@ import app.morphe.extension.shared.ResourceUtils;
 import app.morphe.extension.shared.Utils;
 import app.morphe.extension.youtube.patches.HidePlayerOverlayButtonsPatch;
 import app.morphe.extension.youtube.settings.Settings;
+import app.morphe.extension.youtube.shared.PlayerType;
 
 @SuppressWarnings("unused")
 public class PlayerOverlayButton {
@@ -242,6 +244,10 @@ public class PlayerOverlayButton {
         // Track the ConstantState of the source background to detect real drawable changes.
         @Nullable
         private Drawable.ConstantState sourceBackgroundSnapshot;
+        /**
+         * Uptime until the button stays visible, even if the app hides the player controls. 0 if not used.
+         */
+        private long keepVisibleUntil;
 
         private PlayerOverlayButtonController(View source,
                                               View newButton,
@@ -260,6 +266,20 @@ public class PlayerOverlayButton {
 
         private boolean isEnabled() {
             return isEnabled == null || isEnabled.isButtonCurrentlyEnabled();
+        }
+
+        /**
+         * @return Lowest alpha the button can have now, or 0 if it only follows the source button.
+         */
+        private float getKeepVisibleAlpha() {
+            if (keepVisibleUntil == 0) return 0;
+
+            final long remaining = keepVisibleUntil - SystemClock.uptimeMillis();
+            if (remaining <= 0 || !PlayerType.getCurrent().isMaximizedOrFullscreen()) {
+                keepVisibleUntil = 0;
+                return 0;
+            }
+            return Math.min(1.0f, remaining / (float) KEEP_VISIBLE_FADE_OUT_DURATION);
         }
 
         private int getEnabledButtonIndex(View source) {
@@ -375,17 +395,48 @@ public class PlayerOverlayButton {
 
             applyIconShadow(button);
 
-            final float sourceButtonAlpha = source.getAlpha();
-            if (button.getAlpha() != sourceButtonAlpha) {
-                button.setAlpha(sourceButtonAlpha);
+            final float keepVisibleAlpha = getKeepVisibleAlpha();
+            final int sourceButtonVisibility = source.getVisibility();
+            // The alpha of a hidden source button does not matter while the button is kept visible.
+            final float buttonAlpha = keepVisibleAlpha > 0 && sourceButtonVisibility != View.VISIBLE
+                    ? keepVisibleAlpha
+                    : Math.max(source.getAlpha(), keepVisibleAlpha);
+            if (button.getAlpha() != buttonAlpha) {
+                button.setAlpha(buttonAlpha);
             }
 
-            final int sourceButtonVisibility = source.getVisibility();
-            if (button.getVisibility() != sourceButtonVisibility) {
-                button.setVisibility(sourceButtonVisibility);
+            final int buttonVisibility = keepVisibleAlpha > 0 ? View.VISIBLE : sourceButtonVisibility;
+            if (button.getVisibility() != buttonVisibility) {
+                button.setVisibility(buttonVisibility);
+            }
+
+            if (keepVisibleAlpha > 0 && keepVisibleAlpha < 1) {
+                // Nothing else may be drawing, so keep the fade out running.
+                button.postInvalidateOnAnimation();
             }
 
             chapterTitleContainer.updateMargin(source.getWidth(), effectiveCustomButtons, spacingPercentage);
+        }
+    }
+
+    private static final long KEEP_VISIBLE_FADE_OUT_DURATION = 200;
+
+    /**
+     * Keeps an overlay button visible and usable for a while, even if the app hides the
+     * other player controls. Calling it again restarts the duration.
+     */
+    public static void keepVisible(@Nullable View button, long durationMs) {
+        Utils.verifyOnMainThread();
+        if (button == null) return;
+
+        for (PlayerOverlayButtonController controller : buttonControllers) {
+            if (controller.buttonRef.get() == button) {
+                controller.keepVisibleUntil = SystemClock.uptimeMillis() + durationMs;
+                button.invalidate();
+                // Starts the fade out, as nothing else may be drawing by then.
+                button.postDelayed(button::invalidate, durationMs - KEEP_VISIBLE_FADE_OUT_DURATION + 1);
+                return;
+            }
         }
     }
 
