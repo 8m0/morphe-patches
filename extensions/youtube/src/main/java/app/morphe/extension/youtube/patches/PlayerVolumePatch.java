@@ -9,6 +9,9 @@ package app.morphe.extension.youtube.patches;
 
 import android.media.AudioTrack;
 
+import java.util.Collections;
+import java.util.Map;
+import java.util.WeakHashMap;
 import java.util.concurrent.atomic.AtomicReference;
 
 import app.morphe.extension.shared.Logger;
@@ -36,6 +39,11 @@ public final class PlayerVolumePatch {
      */
     private static volatile float userMultiplier = loadUserMultiplier();
     private static volatile float lastBaseVolume = 1.0f;
+    /**
+     * Volume last requested by ExoPlayer for each AudioSink, before any multiplier.
+     */
+    private static final Map<Object, Float> sinkBaseVolumes =
+            Collections.synchronizedMap(new WeakHashMap<>());
     private static volatile boolean enforceScheduled;
     private static final AtomicReference<AudioTrack> lastAudioTrackRef = new AtomicReference<>(null);
 
@@ -64,10 +72,24 @@ public final class PlayerVolumePatch {
      * Invoked on entry of the AudioSink {@code setVolume(F)V} interface method that ExoPlayer
      * calls before writing volume to AudioTrack. Runs on the ExoPlayer audio thread.
      */
-    public static float getAudioMultiplier(float volume) {
+    public static float getAudioMultiplier(Object audioSink, float volume) {
         float clamped = clamp01(volume);
         lastBaseVolume = clamped;
+        sinkBaseVolumes.put(audioSink, clamped);
         return clamp01(clamped * effectiveMultiplier());
+    }
+
+    /**
+     * Injection point.
+     * <p>
+     * Replaces reading the volume field of the AudioSink. ExoPlayer creates a new AudioTrack after
+     * seeking and sets its volume from that field, which does not include multiplier changes made
+     * since the last {@code setVolume} call. Runs on the ExoPlayer audio thread.
+     */
+    public static float getSinkVolume(Object audioSink) {
+        Float baseVolume = sinkBaseVolumes.get(audioSink);
+        // The volume is 1.0 until ExoPlayer first calls setVolume.
+        return clamp01((baseVolume == null ? 1.0f : baseVolume) * effectiveMultiplier());
     }
 
     /**
