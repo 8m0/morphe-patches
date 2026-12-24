@@ -8,17 +8,19 @@
 package app.morphe.extension.youtube.patches;
 
 import android.media.AudioTrack;
+import android.os.SystemClock;
 
 import java.util.concurrent.atomic.AtomicReference;
 
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
+import app.morphe.extension.youtube.settings.Settings;
 
 /**
  * Multiplies the YouTube ExoPlayer audio sink volume.
  * <p>
- * Ducking and muting are kept as separate channels so the features using them
- * never overwrite each other.
+ * Ducking, muting and the user volume level are kept as separate channels so the
+ * features using them never overwrite each other.
  */
 @SuppressWarnings("unused")
 public final class PlayerVolumePatch {
@@ -27,10 +29,29 @@ public final class PlayerVolumePatch {
     private static final long DUCK_ENFORCE_INTERVAL_MS = 50;
     private static final long MUTE_ENFORCE_INTERVAL_MS = 500;
 
+    /**
+     * After seeking ExoPlayer creates a new AudioTrack, and sets the volume it last stored, which
+     * does not include later multiplier changes. The volume is applied again this often, and for
+     * this long, after a new AudioTrack is created.
+     */
+    private static final long NEW_TRACK_ENFORCE_INTERVAL_MS = 10;
+    private static final long NEW_TRACK_ENFORCE_DURATION_MS = 500;
+
     private static volatile float duckMultiplier = 1.0f;
     private static volatile boolean muted;
+    /**
+     * Volume level set with the video volume player buttons (0..1).
+     * Only lowers the volume, never raises it above the stream volume.
+     */
+    private static volatile float userMultiplier = loadUserMultiplier();
     private static volatile float lastBaseVolume = 1.0f;
     private static volatile boolean enforceScheduled;
+    /**
+     * If the multiplier was changed, and the volume stored by ExoPlayer can be outdated.
+     */
+    private static volatile boolean multiplierChanged;
+    private static volatile long newTrackEnforceUntil;
+    private static final Runnable newTrackEnforceTick = PlayerVolumePatch::enforceNewTrack;
     private static final AtomicReference<AudioTrack> lastAudioTrackRef = new AtomicReference<>(null);
 
     private static float clamp01(float value) {
@@ -38,8 +59,18 @@ public final class PlayerVolumePatch {
         return Math.min(value, 1f);
     }
 
+    private static float loadUserMultiplier() {
+        try {
+            if (!Settings.VIDEO_VOLUME_BUTTONS.get()) return 1.0f;
+            return clamp01(Settings.VIDEO_VOLUME_PERCENT.get() / 100.0f);
+        } catch (Exception ex) {
+            Logger.printException(() -> "loadUserMultiplier failure", ex);
+            return 1.0f;
+        }
+    }
+
     private static float effectiveMultiplier() {
-        return muted ? 0f : duckMultiplier;
+        return muted ? 0f : duckMultiplier * userMultiplier;
     }
 
     /**
@@ -65,6 +96,13 @@ public final class PlayerVolumePatch {
         if (track == null) return;
         lastAudioTrackRef.set(track);
         applyMultiplier();
+
+        if (multiplierChanged) {
+            final long now = SystemClock.uptimeMillis();
+            final boolean running = now < newTrackEnforceUntil;
+            newTrackEnforceUntil = now + NEW_TRACK_ENFORCE_DURATION_MS;
+            if (!running) Utils.runOnMainThread(newTrackEnforceTick);
+        }
     }
 
     /**
@@ -74,6 +112,7 @@ public final class PlayerVolumePatch {
         final float clamped = clamp01(multiplier);
         if (clamped == duckMultiplier) return;
         duckMultiplier = clamped;
+        multiplierChanged = true;
         applyMultiplier();
     }
 
@@ -91,11 +130,28 @@ public final class PlayerVolumePatch {
     public static void setMuted(boolean mute) {
         if (mute == muted) return;
         muted = mute;
+        multiplierChanged = true;
         applyMultiplier();
     }
 
     public static boolean isMuted() {
         return muted;
+    }
+
+    /**
+     * Sets the user volume level (0..1), used by the video volume player buttons.
+     * Called from the main thread.
+     */
+    public static void setUserMultiplier(float multiplier) {
+        final float clamped = clamp01(multiplier);
+        if (clamped == userMultiplier) return;
+        userMultiplier = clamped;
+        multiplierChanged = true;
+        applyMultiplier();
+    }
+
+    public static float getUserMultiplier() {
+        return userMultiplier;
     }
 
     private static void applyMultiplier() {
@@ -117,6 +173,13 @@ public final class PlayerVolumePatch {
         if (effectiveMultiplier() == 1.0f) return;
         applyToActiveTrack();
         scheduleEnforce();
+    }
+
+    private static void enforceNewTrack() {
+        applyToActiveTrack();
+        if (SystemClock.uptimeMillis() < newTrackEnforceUntil) {
+            Utils.runOnMainThreadDelayed(newTrackEnforceTick, NEW_TRACK_ENFORCE_INTERVAL_MS);
+        }
     }
 
     private static void applyToActiveTrack() {
