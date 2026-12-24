@@ -8,8 +8,10 @@
 package app.morphe.extension.youtube.patches;
 
 import android.media.AudioTrack;
-import android.os.SystemClock;
 
+import java.util.Collections;
+import java.util.Map;
+import java.util.WeakHashMap;
 import java.util.concurrent.atomic.AtomicReference;
 
 import app.morphe.extension.shared.Logger;
@@ -29,14 +31,6 @@ public final class PlayerVolumePatch {
     private static final long DUCK_ENFORCE_INTERVAL_MS = 50;
     private static final long MUTE_ENFORCE_INTERVAL_MS = 500;
 
-    /**
-     * After seeking ExoPlayer creates a new AudioTrack, and sets the volume it last stored, which
-     * does not include later multiplier changes. The volume is applied again this often, and for
-     * this long, after a new AudioTrack is created.
-     */
-    private static final long NEW_TRACK_ENFORCE_INTERVAL_MS = 10;
-    private static final long NEW_TRACK_ENFORCE_DURATION_MS = 500;
-
     private static volatile float duckMultiplier = 1.0f;
     private static volatile boolean muted;
     /**
@@ -47,11 +41,10 @@ public final class PlayerVolumePatch {
     private static volatile float lastBaseVolume = 1.0f;
     private static volatile boolean enforceScheduled;
     /**
-     * If the multiplier was changed, and the volume stored by ExoPlayer can be outdated.
+     * Volume last requested by ExoPlayer for each AudioSink, before any multiplier.
      */
-    private static volatile boolean multiplierChanged;
-    private static volatile long newTrackEnforceUntil;
-    private static final Runnable newTrackEnforceTick = PlayerVolumePatch::enforceNewTrack;
+    private static final Map<Object, Float> sinkBaseVolumes =
+            Collections.synchronizedMap(new WeakHashMap<>());
     private static final AtomicReference<AudioTrack> lastAudioTrackRef = new AtomicReference<>(null);
 
     private static float clamp01(float value) {
@@ -79,10 +72,25 @@ public final class PlayerVolumePatch {
      * Invoked on entry of the AudioSink {@code setVolume(F)V} interface method that ExoPlayer
      * calls before writing volume to AudioTrack. Runs on the ExoPlayer audio thread.
      */
-    public static float getAudioMultiplier(float volume) {
+    public static float getAudioMultiplier(Object audioSink, float volume) {
         float clamped = clamp01(volume);
         lastBaseVolume = clamped;
+        sinkBaseVolumes.put(audioSink, clamped);
         return clamp01(clamped * effectiveMultiplier());
+    }
+
+    /**
+     * Injection point.
+     * <p>
+     * Replaces reading the volume field of the AudioSink when its volume is set on an AudioTrack.
+     * ExoPlayer creates a new AudioTrack after seeking and sets its volume from that field before
+     * it plays, but the field does not include multiplier changes made since the last
+     * {@code setVolume} call. Runs on the ExoPlayer audio thread.
+     */
+    public static float getSinkVolume(Object audioSink) {
+        Float baseVolume = sinkBaseVolumes.get(audioSink);
+        // The volume is 1.0 until ExoPlayer first calls setVolume.
+        return clamp01((baseVolume == null ? 1.0f : baseVolume) * effectiveMultiplier());
     }
 
     /**
@@ -96,13 +104,6 @@ public final class PlayerVolumePatch {
         if (track == null) return;
         lastAudioTrackRef.set(track);
         applyMultiplier();
-
-        if (multiplierChanged) {
-            final long now = SystemClock.uptimeMillis();
-            final boolean running = now < newTrackEnforceUntil;
-            newTrackEnforceUntil = now + NEW_TRACK_ENFORCE_DURATION_MS;
-            if (!running) Utils.runOnMainThread(newTrackEnforceTick);
-        }
     }
 
     /**
@@ -112,7 +113,6 @@ public final class PlayerVolumePatch {
         final float clamped = clamp01(multiplier);
         if (clamped == duckMultiplier) return;
         duckMultiplier = clamped;
-        multiplierChanged = true;
         applyMultiplier();
     }
 
@@ -130,7 +130,6 @@ public final class PlayerVolumePatch {
     public static void setMuted(boolean mute) {
         if (mute == muted) return;
         muted = mute;
-        multiplierChanged = true;
         applyMultiplier();
     }
 
@@ -146,7 +145,6 @@ public final class PlayerVolumePatch {
         final float clamped = clamp01(multiplier);
         if (clamped == userMultiplier) return;
         userMultiplier = clamped;
-        multiplierChanged = true;
         applyMultiplier();
     }
 
@@ -173,13 +171,6 @@ public final class PlayerVolumePatch {
         if (effectiveMultiplier() == 1.0f) return;
         applyToActiveTrack();
         scheduleEnforce();
-    }
-
-    private static void enforceNewTrack() {
-        applyToActiveTrack();
-        if (SystemClock.uptimeMillis() < newTrackEnforceUntil) {
-            Utils.runOnMainThreadDelayed(newTrackEnforceTick, NEW_TRACK_ENFORCE_INTERVAL_MS);
-        }
     }
 
     private static void applyToActiveTrack() {
